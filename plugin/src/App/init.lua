@@ -174,6 +174,7 @@ function App:init()
 end
 
 function App:willUnmount()
+	self:stopReconnectLoop()
 	self:endSession()
 
 	self.waypointConnection:Disconnect()
@@ -432,6 +433,79 @@ function App:tryAutoReconnect()
 		end)
 end
 
+local RECONNECT_INTERVAL = 2
+
+function App:isReconnecting(): boolean
+	return self.reconnectToken ~= nil
+end
+
+function App:stopReconnectLoop()
+	self.reconnectToken = nil
+end
+
+-- Polls the last used address until a server answers, then starts a fresh
+-- session. Runs until it succeeds or the user cancels it, because the server
+-- (e.g. when restarted by an external tool) may take arbitrarily long to return.
+function App:startReconnectLoop(lostReason: string)
+	-- A unique token per loop lets us cancel a running loop just by clearing it,
+	-- and guarantees an old loop can never race a newer one.
+	local token = {}
+	self.reconnectToken = token
+
+	local host, port = self:getHostAndPort()
+	local address = ("%s:%s"):format(host, port)
+
+	Log.warn("Lost connection to Rojo server at {}: {}. Reconnecting until it returns...", address, lostReason)
+	self:addNotification({
+		text = string.format("Lost connection to %s. Reconnecting automatically...", address),
+		timeout = 5,
+	})
+
+	task.spawn(function()
+		local attempt = 0
+		while self.reconnectToken == token do
+			if not Settings:get("reconnectForever") then
+				self.reconnectToken = nil
+				self:setState({
+					appStatus = AppStatus.Error,
+					errorMessage = lostReason,
+					toolbarIcon = Assets.Images.PluginButtonWarning,
+				})
+				return
+			end
+
+			attempt += 1
+			self:setState({
+				appStatus = AppStatus.Error,
+				errorMessage = string.format(
+					"Lost connection to Rojo server at %s.\n\n%s\n\nReconnecting... attempt %d (retrying every %ds).\nPress Stop to give up.",
+					address,
+					lostReason,
+					attempt,
+					RECONNECT_INTERVAL
+				),
+				toolbarIcon = Assets.Images.PluginButtonWarning,
+			})
+
+			-- Ping cheaply first so we don't spam full session attempts
+			-- (and their notifications) while the server is still down.
+			local found = self:findActiveServer():await()
+			if self.reconnectToken ~= token then
+				return
+			end
+
+			if found then
+				Log.info("Rojo server at {} is back, reconnecting (attempt {})", address, attempt)
+				self.reconnectToken = nil
+				self:startSession({ isReconnect = true })
+				return
+			end
+
+			task.wait(RECONNECT_INTERVAL)
+		end
+	end)
+end
+
 function App:checkSyncReminder()
 	local syncReminderMode = Settings:get("syncReminderMode")
 	if syncReminderMode == "None" then
@@ -600,7 +674,15 @@ function App:useRunningConnectionInfo()
 	self.setPort(port)
 end
 
-function App:startSession()
+function App:startSession(options: { isReconnect: boolean? }?)
+	local isReconnect = options ~= nil and options.isReconnect == true
+	-- Starting any session (manual or automatic) supersedes a pending reconnect loop.
+	self:stopReconnectLoop()
+
+	-- Only sessions that actually reached the server should trigger endless
+	-- retries; a manual connect to a wrong address should just fail normally.
+	local wasConnected = false
+
 	local claimedLock, priorOwner = self:claimSyncLock()
 	if not claimedLock then
 		local msg = string.format("Could not sync because user '%s' is already syncing", tostring(priorOwner))
@@ -685,6 +767,7 @@ function App:startSession()
 				text = "Connecting to session...",
 			})
 		elseif status == ServeSession.Status.Connected then
+			wasConnected = true
 			self.knownProjects[details] = true
 			self:setPriorSyncInfo(host, port, details)
 			self:setRunningConnectionInfo(baseUrl)
@@ -713,7 +796,9 @@ function App:startSession()
 
 			-- Details being present indicates that this
 			-- disconnection was from an error.
-			if details ~= nil then
+			if details ~= nil and Settings:get("reconnectForever") and (wasConnected or isReconnect) then
+				self:startReconnectLoop(tostring(details))
+			elseif details ~= nil then
 				Log.warn("Disconnected from an error: {}", details)
 
 				self:setState({
@@ -968,8 +1053,10 @@ function App:render()
 
 					Error = createPageElement(AppStatus.Error, {
 						errorMessage = self.state.errorMessage,
+						closeText = if self:isReconnecting() then "Stop" else nil,
 
 						onClose = function()
+							self:stopReconnectLoop()
 							self:setState({
 								appStatus = AppStatus.NotConnected,
 								toolbarIcon = Assets.Images.PluginButton,

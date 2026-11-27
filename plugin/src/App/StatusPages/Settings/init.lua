@@ -103,6 +103,14 @@ function SettingsPage:render()
 				layoutOrder = layoutIncrement(),
 			}),
 
+			ReconnectForever = e(Setting, {
+				id = "reconnectForever",
+				name = "Reconnect On Server Loss",
+				description = "If the server connection drops unexpectedly, keep retrying the same address until it comes back",
+				transparency = self.props.transparency,
+				layoutOrder = layoutIncrement(),
+			}),
+
 			ShowNotifications = e(Setting, {
 				id = "showNotifications",
 				name = "Show Notifications",

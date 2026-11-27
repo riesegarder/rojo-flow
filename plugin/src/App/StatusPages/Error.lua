@@ -128,7 +128,7 @@ function ErrorPage:render()
 			BackgroundTransparency = 1,
 		}, {
 			Close = e(TextButton, {
-				text = "Okay",
+				text = self.props.closeText or "Okay",
 				style = "Bordered",
 				transparency = self.props.transparency,
 				layoutOrder = 1,
