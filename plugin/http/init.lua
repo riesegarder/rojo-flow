@@ -22,6 +22,10 @@ function msgpack.UInt64.new(mostSignificantPart: number, leastSignificantPart: n
 end
 
 local function performRequest(requestParams)
+	-- rojo-flow servers only answer requests carrying this marker.
+	requestParams.Headers = requestParams.Headers or {}
+	requestParams.Headers["Rojo-Flow"] = "1"
+
 	local requestId = lastRequestId + 1
 	lastRequestId = requestId
 

@@ -13,6 +13,19 @@ use crate::rojo_test::{
 use librojo::web_api::{SerializeResponse, SocketPacketType};
 
 #[test]
+fn rejects_clients_without_flow_marker() {
+    run_serve_test("empty", |session, _redactions| {
+        // The stock Rojo plugin sends no marker, so it must never sync a flow place.
+        let response = session.api_rojo_response_without_flow_marker();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        // The rojo-flow plugin's marker gets the normal server info, tagged as rojo-flow.
+        let info = session.get_api_rojo().unwrap();
+        assert!(info.rojo_flow.is_some());
+    });
+}
+
+#[test]
 fn rejects_dns_rebinding_requests() {
     run_serve_test("empty", |session, _redactions| {
         let port = session.port();

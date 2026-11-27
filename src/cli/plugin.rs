@@ -10,7 +10,8 @@ use roblox_install::RobloxStudio;
 use crate::serve_session::ServeSession;
 
 static PLUGIN_BINCODE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/plugin.bincode"));
-static PLUGIN_FILE_NAME: &str = "RojoManagedPlugin.rbxm";
+// Distinct from stock Rojo's RojoManagedPlugin.rbxm so both plugins can be installed.
+static PLUGIN_FILE_NAME: &str = "RojoFlowPlugin.rbxm";
 
 /// Install Rojo's plugin.
 #[derive(Debug, Parser)]

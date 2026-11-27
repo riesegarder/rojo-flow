@@ -54,6 +54,7 @@ pub fn run_serve_test(test_name: &str, callback: impl FnOnce(TestServeSession, R
     settings.set_snapshot_path(snapshot_path);
     settings.set_sort_maps(true);
     settings.add_redaction(".serverVersion", "[server-version]");
+    settings.add_redaction(".rojoFlow", "[rojo-flow-version]");
     settings.bind(move || callback(session, redactions));
 }
 
@@ -166,14 +167,14 @@ impl TestServeSession {
 
     pub fn get_api_rojo(&self) -> Result<ServerInfoResponse, reqwest::Error> {
         let url = format!("http://localhost:{}/api/rojo", self.port);
-        let body = reqwest::blocking::get(url)?.bytes()?;
+        let body = flow_client().get(url).send()?.bytes()?;
 
         Ok(deserialize_msgpack(&body).expect("Server returned malformed response"))
     }
 
     pub fn get_api_read(&self, id: Ref) -> Result<ReadResponse<'_>, reqwest::Error> {
         let url = format!("http://localhost:{}/api/read/{}", self.port, id);
-        let body = reqwest::blocking::get(url)?.bytes()?;
+        let body = flow_client().get(url).send()?.bytes()?;
 
         Ok(deserialize_msgpack(&body).expect("Server returned malformed response"))
     }
@@ -183,7 +184,7 @@ impl TestServeSession {
         packet_type: SocketPacketType,
         cursor: u32,
     ) -> Result<SocketPacket<'static>, Box<dyn std::error::Error>> {
-        let url = format!("ws://localhost:{}/api/socket/{}", self.port, cursor);
+        let url = format!("ws://localhost:{}/api/socket/{}?flow=1", self.port, cursor);
 
         let (mut socket, _response) = connect(url)?;
 
@@ -233,7 +234,7 @@ impl TestServeSession {
         ids: &[Ref],
         session_id: SessionId,
     ) -> Result<reqwest::blocking::Response, reqwest::Error> {
-        let client = reqwest::blocking::Client::new();
+        let client = flow_client();
         let url = format!("http://localhost:{}/api/serialize", self.port);
         let body = serialize_msgpack(&SerializeRequest {
             session_id,
@@ -252,7 +253,7 @@ impl TestServeSession {
         &self,
         headers: &[(&str, &str)],
     ) -> reqwest::blocking::Response {
-        let client = reqwest::blocking::Client::new();
+        let client = flow_client();
         let url = format!("http://localhost:{}/api/rojo", self.port);
 
         let mut request = client.get(url);
@@ -267,7 +268,7 @@ impl TestServeSession {
     /// Used to verify that the local-only gate on `/api/open` admits loopback
     /// peers (the test harness always connects over loopback).
     pub fn api_open_status(&self, id: &str) -> reqwest::StatusCode {
-        let client = reqwest::blocking::Client::new();
+        let client = flow_client();
         let url = format!("http://localhost:{}/api/open/{}", self.port, id);
 
         client
@@ -275,6 +276,14 @@ impl TestServeSession {
             .send()
             .expect("Failed to send request")
             .status()
+    }
+
+    /// Sends a GET to `/api/rojo` without the `Rojo-Flow` marker, as the stock
+    /// Rojo plugin would.
+    pub fn api_rojo_response_without_flow_marker(&self) -> reqwest::blocking::Response {
+        let url = format!("http://localhost:{}/api/rojo", self.port);
+
+        reqwest::blocking::get(url).expect("Failed to send request")
     }
 }
 
@@ -327,4 +336,16 @@ pub fn serialize_to_xml_model(response: &SerializeResponse, redactions: &Redacti
     let mut data = Vec::new();
     rbx_xml::to_writer_default(&mut data, &dom, dom.root().children()).unwrap();
     String::from_utf8(data).expect("rbx_xml should never produce invalid utf-8")
+}
+
+/// rojo-flow servers only answer clients that send the `Rojo-Flow` marker,
+/// like the rojo-flow plugin does.
+fn flow_client() -> reqwest::blocking::Client {
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert("Rojo-Flow", reqwest::header::HeaderValue::from_static("1"));
+
+    reqwest::blocking::Client::builder()
+        .default_headers(headers)
+        .build()
+        .expect("Failed to build HTTP client")
 }

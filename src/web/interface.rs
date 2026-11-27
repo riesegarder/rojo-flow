@@ -165,6 +165,9 @@ pub struct ServerInfoResponse {
     pub game_id: Option<u64>,
     pub place_id: Option<u64>,
     pub root_instance_id: Ref,
+    /// rojo-flow's version. The rojo-flow plugin refuses servers without it.
+    #[serde(default)]
+    pub rojo_flow: Option<String>,
 }
 
 /// Response body from /api/read/{id}

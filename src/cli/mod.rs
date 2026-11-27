@@ -28,7 +28,16 @@ pub use self::upload::UploadCommand;
 
 /// Command line options that Rojo accepts, defined using the clap crate.
 #[derive(Debug, Parser)]
-#[clap(name = "Rojo", version, about)]
+#[clap(
+    name = "rojo-flow",
+    version = concat!(
+        include_str!("../../plugin/FlowVersion.txt"),
+        " (Rojo ",
+        env!("CARGO_PKG_VERSION"),
+        ")"
+    ),
+    about
+)]
 pub struct Options {
     #[clap(flatten)]
     pub global: GlobalOptions,

@@ -23,6 +23,9 @@
     "Version": {
       "$path": "plugin/Version.txt"
     },
+    "FlowVersion": {
+      "$path": "plugin/FlowVersion.txt"
+    },
     "UploadDetails": {
       "$path": "plugin/UploadDetails.json"
     }

@@ -46,6 +46,16 @@ local function rejectWrongProtocolVersion(infoResponseBody)
 	return Promise.resolve(infoResponseBody)
 end
 
+local function rejectNonFlowServer(infoResponseBody)
+	if infoResponseBody.rojoFlow == nil then
+		return Promise.reject(
+			"Found a regular Rojo server, not a rojo-flow one. rojo-flow only syncs with `rojo-flow serve`."
+		)
+	end
+
+	return Promise.resolve(infoResponseBody)
+end
+
 local function rejectWrongPlaceId(infoResponseBody)
 	if infoResponseBody.expectedPlaceIds ~= nil then
 		local foundId = table.find(infoResponseBody.expectedPlaceIds, game.PlaceId)
@@ -147,6 +157,7 @@ function ApiContext:connect()
 		:andThen(rejectFailedRequests)
 		:andThen(Http.Response.msgpack)
 		:andThen(rejectWrongProtocolVersion)
+		:andThen(rejectNonFlowServer)
 		:andThen(function(body)
 			assert(validateApiInfo(body))
 
@@ -219,7 +230,8 @@ function ApiContext:write(patch)
 end
 
 function ApiContext:connectWebSocket(packetHandlers)
-	local url = ("%s/api/socket/%s"):format(self.__baseUrl, self.__messageCursor)
+	-- Studio's WebSocket client can't set headers, so the rojo-flow marker goes in the query.
+	local url = ("%s/api/socket/%s?flow=1"):format(self.__baseUrl, self.__messageCursor)
 	-- Convert HTTP/HTTPS URL to WS/WSS
 	url = url:gsub("^http://", "ws://"):gsub("^https://", "wss://")
 

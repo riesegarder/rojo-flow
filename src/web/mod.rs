@@ -4,6 +4,7 @@
 
 mod api;
 mod assets;
+pub mod flow;
 pub mod interface;
 mod origin;
 mod ui;
@@ -69,6 +70,9 @@ impl LiveServer {
                         }
 
                         if req.uri().path().starts_with("/api") {
+                            if let Some(response) = flow::reject_non_flow_client(&req) {
+                                return Ok::<_, Infallible>(response);
+                            }
                             Ok::<_, Infallible>(api::call(serve_session, remote_addr, req).await)
                         } else {
                             Ok::<_, Infallible>(ui::call(serve_session, req).await)
@@ -95,6 +99,7 @@ impl LiveServer {
 
         // Binding succeeded, so it's now safe to tell the user we're listening.
         on_listening();
+        flow::spawn_discovery();
 
         rt.block_on(server)
             .context("The Rojo web server encountered a fatal error")?;

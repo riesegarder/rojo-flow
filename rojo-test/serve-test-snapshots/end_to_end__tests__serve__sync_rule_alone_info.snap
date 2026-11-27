@@ -7,6 +7,7 @@ gameId: ~
 placeId: ~
 projectName: sync_rule_alone
 protocolVersion: 5
+rojoFlow: "[rojo-flow-version]"
 rootInstanceId: id-2
 serverVersion: "[server-version]"
 sessionId: id-1
