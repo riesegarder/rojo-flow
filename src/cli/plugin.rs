@@ -71,13 +71,21 @@ fn install_plugin() -> anyhow::Result<()> {
     let plugin_path = plugins_folder_path.join(PLUGIN_FILE_NAME);
     log::debug!("Writing plugin to {}", plugin_path.display());
 
-    let mut file = BufWriter::new(File::create(plugin_path)?);
+    // Open Studios reload a plugin file as soon as it changes, so a file written
+    // in place gets loaded half-written once. Studio ignores .tmp files, and the
+    // rename swaps the whole file in at once.
+    let temp_path = plugin_path.with_extension("rbxm.tmp");
+    {
+        let mut file = BufWriter::new(File::create(&temp_path)?);
 
-    let session = initialize_plugin()?;
-    let tree = session.tree();
-    let root_id = tree.get_root_id();
+        let session = initialize_plugin()?;
+        let tree = session.tree();
+        let root_id = tree.get_root_id();
 
-    rbx_binary::to_writer(&mut file, tree.inner(), &[root_id])?;
+        rbx_binary::to_writer(&mut file, tree.inner(), &[root_id])?;
+        file.into_inner()?.sync_all()?;
+    }
+    fs::rename(&temp_path, &plugin_path)?;
 
     Ok(())
 }
