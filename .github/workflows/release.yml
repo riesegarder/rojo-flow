@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
 
+# Forks default the workflow token to read-only; creating releases and
+# uploading assets needs write access to repository contents.
+permissions:
+  contents: write
+
 jobs:
   create-release:
     name: Create Release
@@ -44,13 +49,6 @@ jobs:
         with:
           name: Rojo.rbxm
           path: Rojo.rbxm
-      
-      - name: Upload Plugin to Roblox
-        env:
-          RBX_API_KEY: ${{ secrets.PLUGIN_UPLOAD_TOKEN }}
-          RBX_UNIVERSE_ID: ${{ vars.PLUGIN_CI_PLACE_ID }}
-          RBX_PLACE_ID: ${{ vars.PLUGIN_CI_UNIVERSE_ID }}
-        run: lune run upload-plugin Rojo.rbxm
 
   build:
     needs: ["create-release"]
@@ -155,3 +153,16 @@ jobs:
         with:
           path: ${{ env.ARTIFACT_NAME }}
           name: ${{ env.ARTIFACT_NAME }}
+
+  # Upstream publishes drafts by hand. Rokit can't see draft releases, so the
+  # fork publishes automatically once every binary and the plugin are uploaded.
+  publish-release:
+    needs: ["build", "build-plugin"]
+    name: Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit ${{ github.ref_name }} --repo ${{ github.repository }} --draft=false
