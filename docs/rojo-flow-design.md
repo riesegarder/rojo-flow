@@ -50,7 +50,7 @@ Stock Rojo's plugin only checks the protocol version (`ApiContext.lua`, `protoco
 ## Changes to the fork
 
 1. **Renaming.** Rename the GitHub repo to `riesegarder/rojo-flow` (GitHub redirects the old URL). The binary becomes `rojo-flow` (a Cargo `[[bin]]` name, plus `BIN` in `release.yml`). The plugin file becomes `RojoFlowPlugin.rbxm` (`PLUGIN_FILE_NAME` in `src/cli/plugin.rs`).
-2. **Version.** rojo-flow gets its own version number (`0.1.0`), and `rojo-flow --version` prints the Rojo version it's built on too: `rojo-flow 0.1.0 (Rojo 7.7.1)`.
+2. **Version.** rojo-flow gets its own version number, starting at `1.0.0` (Rojo's own history has `v0.x` tags but no 1.x–5.x, so those never collide), and `rojo-flow --version` prints the Rojo version it's built on too: `rojo-flow 1.0.0 (Rojo 7.7.1)`.
 3. **Server.** Add the `Rojo-Flow` marker check (a header, or `?flow=1` on the WebSocket URL, where Studio can't set headers), `rojoFlow` in `/api/rojo`, and the discovery listener on 34870. All of it lives in `src/web/flow.rs`.
 4. **Plugin.** The headless controller with the discovery lookup, the `Rojo-Flow` marker on every request, and the `rojoFlow` check.
 5. **Leftovers.** The `reconnect-forever` branch and the `v7.7.1-reconnect.1` release stay as history; nothing uses them after the revert.
