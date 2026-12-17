@@ -13,7 +13,8 @@ local Http = require(Packages.Http)
 local ApiContext = require(script.Parent.ApiContext)
 local ServeSession = require(script.Parent.ServeSession)
 
-local DISCOVERY_URL = "http://127.0.0.1:34870/flow/places"
+-- Studio refuses plugin HTTP to IP literals ("private/reserved IP addresses"), so this must be a hostname.
+local DISCOVERY_URL = "http://localhost:34870/flow/places"
 local POLL_INTERVAL = 3
 
 local Flow = {}

@@ -239,6 +239,11 @@ mod test {
         let (_, body) = discover(&host);
         assert_eq!(body["places"], serde_json::json!({}));
 
+        // The plugin asks by hostname: Studio refuses plugin HTTP to IP literals.
+        let (status, body) = discover(&format!("localhost:{DISCOVERY_PORT}"));
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["places"], serde_json::json!({}));
+
         // DNS rebinding: a foreign Host never sees the places.
         let (status, _) = discover("evil.com");
         assert_eq!(status, StatusCode::NOT_FOUND);
